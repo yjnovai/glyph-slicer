@@ -33,7 +33,22 @@
 - 状态文件随机器；跨机器同一天连续发布时，先确认服务器上当天版本已存在，必要时用
   `RELEASE_VERSION` 手动覆盖。
 
-## 执行发版（Windows）
+## 执行发版（CI，推荐）
+
+一次发版 = 推一个 tag，GitHub Actions（`.github/workflows/release.yml`）自动在
+windows-latest（exe）+ macos-15 / macos-15-intel（arm64 / x64 dmg）构建，
+并把安装包发布为公开官网仓库 `yjnovai/glyph-slicer` 的 GitHub Release，
+同时把 `docs/` 官网静态页推到该仓库 main（GitHub Pages）。源码仓保持私有。
+
+```bash
+pnpm release:ci                 # 自动按规则算版本 → 提交版本号 → 推 main + tag，触发 CI
+RELEASE_VERSION=26.9.7.1610 pnpm release:ci   # 手动指定
+```
+
+> CI 需要私有仓库 secret `SITE_TOKEN`（yjnovai 账号 PAT，对公开仓库 `yjnovai/glyph-slicer`
+> 有 Contents / Pages 写权限）。官网下载优先读公开仓库最新 Release，失败回退 yjnova.cn。
+
+## 执行发版（Windows 本地，备用）
 
 ```bash
 pnpm release:win                # 自动按规则算版本：当天首次=YY.M.D；当天已发过则自动 YY.M.D.HHMM
@@ -48,12 +63,12 @@ RELEASE_VERSION=26.9.7.1610 pnpm release:win   # 手动指定（跳过日期自�
    Python 后端 PyInstaller → electron-builder，360 环境安全模式）；
 4. 生成本地 deploy 部署包（`scripts/publish-to-github-release.mjs`）：
    `apps/desktop/release/deploy/{latest.json, v<ver>/{update.json, Windows/}}`；
-5. 打印 rsync 部署命令。
+5. 推官网到公开仓库 + 创建 GitHub Release 上传安装包（`scripts/publish-site-release.mjs`）。
 
 单独看下一个版本号：`pnpm version:next`（`node scripts/next-version.mjs`）。
 
-> macOS（DMG，另一台机器构建）同需 4 段注入：发版命令给 electron-builder 追加
-> `-c.extraMetadata.version=<版本>`，并保持 package.json 为 3 段。
+> macOS（DMG）无法在 Windows 打包，由 CI 的 macos runner 构建；4 段号通过
+> `-c.extraMetadata.version=<版本>` 注入，package.json 只写 3 段。
 
 ## 部署到服务器（发布者执行，不加 --delete）
 
